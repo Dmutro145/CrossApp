@@ -45,7 +45,7 @@ Mixed CSV importer (P;..., C;...)
 Import statistics (total / accepted / skipped / error %)
 
 Запуск: `dotnet run --project src/Cli` (з кореня репозиторію)
-або `dotnet run --project src/Cli -- шлях\до\файлу.csv`.
+або `dotnet run --project src/Cli -- шлях/до/файлу.csv`.
 
 ## Лабораторна 4: доменна модель
 
@@ -84,7 +84,7 @@ dotnet run --project src/Cli              # InMemoryOrderStore, дані зни�
 dotnet run --project src/Cli -- --file    # FileOrderStore, дані накопичуються
 
 Сценарій: створити замовлення, додати рядки, підтвердити, показати список, знайти за id, потім сценарій відмови (дубль id, неіснуючий id, повторне підтвердження).
-Режими попередніх лабораторних: `-- --domain` (лаб. 4), `-- data\sample.csv` (лаб. 3).
+Режими попередніх лабораторних: `-- --domain` (лаб. 4), `-- data/sample.csv` (лаб. 3).
 
 ## Лабораторна 6: події, Func, лямбди
 
@@ -118,3 +118,81 @@ dotnet test
 ### Перевірка скасування
 dotnet run --project src/Cli -- --import --cancel-now   # «Імпорт скасовано.»
 Також скасування спрацьовує по Ctrl+C під час імпорту.
+
+## Лабораторна робота 9: шляхи, JSON, конфігурація, secrets
+
+### Порядок джерел конфігурації
+Пізніше джерело перекриває попереднє:
+
+1. `src/Cli/appsettings.json`
+2. `src/Cli/appsettings.{Environment}.json`
+3. user-secrets
+4. змінні середовища з префіксом `CROSSAPP_`
+
+Для шляху даних окрема змінна `CROSSAPP_DATA_PATH` має найвищий пріоритет.
+
+### Профілі
+Профіль задає змінна `CROSSAPP_ENVIRONMENT` (якщо не задана, `Development`).
+
+| Профіль | Файли | Рівень логування | Розташування даних |
+|---|---|---|---|
+| Development | `appsettings.json` + `appsettings.Development.json` | Debug | `data/` поруч із програмою |
+| Production | `appsettings.json` | Warning | `data/` поруч із програмою |
+
+Рівень логування поки лише читається з конфігурації та виводиться на екран.
+
+### Ключі конфігурації
+
+| Ключ | Змінна середовища | Значення за замовчуванням | Призначення |
+|---|---|---|---|
+| `EnvironmentName` | `CROSSAPP_EnvironmentName` | `Production` | назва профілю у виводі |
+| `Logging:MinimumLevel` | `CROSSAPP_Logging__MinimumLevel` | `Warning` | рівень логування |
+| `Storage:DataPath` | `CROSSAPP_Storage__DataPath` або `CROSSAPP_DATA_PATH` | `data` | каталог даних |
+| `Storage:FileName` | `CROSSAPP_Storage__FileName` | `orders.json` | файл замовлень |
+| `Orders:Currency` | `CROSSAPP_Orders__Currency` | `UAH` | валюта |
+| `Integration:ApiKey` | `CROSSAPP_Integration__ApiKey` | не заданий | secret |
+
+Відносний `DataPath` рахується від `AppContext.BaseDirectory`, абсолютний береться як є.
+Тому файл даних не залежить від того, з якого каталогу запущено програму.
+
+### Приклади змінних
+
+PowerShell:
+
+```powershell
+$env:CROSSAPP_ENVIRONMENT = "Production"
+$env:CROSSAPP_DATA_PATH = "$env:TEMP\crossapp-data"
+$env:CROSSAPP_Orders__Currency = "USD"
+dotnet run --project src/Cli -- export
+Remove-Item Env:CROSSAPP_ENVIRONMENT, Env:CROSSAPP_DATA_PATH, Env:CROSSAPP_Orders__Currency
+```
+
+bash (змінні діють лише для цієї команди):
+
+```bash
+CROSSAPP_ENVIRONMENT=Production CROSSAPP_DATA_PATH=/tmp/crossapp-data CROSSAPP_Orders__Currency=USD \
+  dotnet run --project src/Cli -- export
+```
+
+### Secret
+Ключ не зберігається в репозиторії:
+
+```bash
+dotnet user-secrets set "Integration:ApiKey" "<ваш-ключ>" --project src/Cli
+dotnet user-secrets list --project src/Cli
+```
+
+Файл `secrets.json`:
+- Windows: `%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json`
+- Linux / macOS: `~/.microsoft/usersecrets/<UserSecretsId>/secrets.json`
+
+Програма виводить лише факт наявності ключа та його довжину.
+
+### Експорт та імпорт
+```bash
+dotnet run --project src/Cli -- export          # додає демонстраційні замовлення у файл даних
+dotnet run --project src/Cli -- --import --file # імпорт із samples/import-orders.json
+```
+
+JSON пишеться в camelCase, кирилиця не екранується. Запис атомарний: спочатку `.tmp`, потім `File.Move`.
+Для пошкодженого файлу даних виводиться повідомлення без stack trace.

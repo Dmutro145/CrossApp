@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using Core.Abstractions;
 using Core.Domain;
@@ -10,7 +11,9 @@ public sealed class FileOrderStore(string path) : IOrderStore
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
-        PropertyNameCaseInsensitive = true
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
     private readonly Dictionary<string, Order> _cache = new(StringComparer.OrdinalIgnoreCase);
@@ -23,22 +26,33 @@ public sealed class FileOrderStore(string path) : IOrderStore
 
         if (File.Exists(_path))
         {
-            var dtos = JsonSerializer.Deserialize<List<OrderDto>>(File.ReadAllText(_path), Options) ?? [];
-            foreach (var dto in dtos)
+            try
             {
-                var order = Order.FromDto(dto);
-                _cache[order.Id] = order;
+                var dtos = JsonSerializer.Deserialize<List<OrderDto>>(File.ReadAllText(_path), Options) ?? [];
+                _cache.Clear();
+                foreach (var dto in dtos)
+                {
+                    var order = Order.FromDto(dto); // повторно перевіряє інваріанти
+                    _cache[order.Id] = order;
+                }
+            }
+            catch (Exception ex) when (ex is JsonException or ArgumentException or DomainException)
+            {
+                throw new DomainException($"Файл даних пошкоджений: {_path}. {ex.Message}", ex);
             }
         }
 
         _loaded = true;
     }
 
+    // атомарний запис: спершу тимчасовий файл, потім заміна основного
     private void Flush()
     {
+        var dtos = _cache.Values.Select(o => o.ToDto()).ToList();
+        var tmp = _path + ".tmp";
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-        File.WriteAllText(_path,
-            JsonSerializer.Serialize(_cache.Values.Select(o => o.ToDto()).ToList(), Options));
+        File.WriteAllText(tmp, JsonSerializer.Serialize(dtos, Options));
+        File.Move(tmp, _path, overwrite: true);
     }
 
     public IReadOnlyList<Order> List()

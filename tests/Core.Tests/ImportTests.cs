@@ -75,9 +75,9 @@ public class ImportTests
         const string json = """
             [
               { "id": "T-1", "customerId": "C-1", "isConfirmed": false,
-                "lines": [ { "productId": "P-1", "name": "Цемент", "price": 100, "quantity": 2 } ] },
+                "lines": [ { "productId": "P-1", "productName": "Цемент", "price": 100, "quantity": 2 } ] },
               { "id": "T-2", "customerId": "C-1", "isConfirmed": false,
-                "lines": [ { "productId": "P-2", "name": "Пісок", "price": 95, "quantity": -3 } ] }
+                "lines": [ { "productId": "P-2", "productName": "Пісок", "price": 95, "quantity": -3 } ] }
             ]
             """;
         try

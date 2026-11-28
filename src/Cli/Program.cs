@@ -11,9 +11,33 @@ using Core.Abstractions;
 using Core.Events;
 //lab7
 using Core.Reports;
+//lab9
+using Core.Configuration;
+using Microsoft.Extensions.Configuration;
+using System.Reflection;
+
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
+//lab9: конфігурація (пізніше джерело перекриває попереднє)
+var envName = Environment.GetEnvironmentVariable("CROSSAPP_ENVIRONMENT") ?? "Development";
+var config = new ConfigurationBuilder()
+    .SetBasePath(AppContext.BaseDirectory)
+    .AddJsonFile("appsettings.json", optional: false, reloadOnChange: false)
+    .AddJsonFile($"appsettings.{envName}.json", optional: true, reloadOnChange: false)
+    .AddUserSecrets(Assembly.GetExecutingAssembly(), optional: true)
+    .AddEnvironmentVariables(prefix: "CROSSAPP_")
+    .Build();
+var options = config.Get<AppOptions>() ?? new AppOptions();
+
+// проста змінна CROSSAPP_DATA_PATH має найвищий пріоритет для шляху
+var simpleDataPath = Environment.GetEnvironmentVariable("CROSSAPP_DATA_PATH");
 EnvironmentReport report = EnvironmentInfo.Collect();
+var storage = new StorageOptions
+{
+    DataPath = string.IsNullOrWhiteSpace(simpleDataPath) ? options.Storage.DataPath : simpleDataPath,
+    FileName = options.Storage.FileName
+};
+var dataFile = storage.ResolveFullPath(AppContext.BaseDirectory);
 
 Console.WriteLine("CrossApp – практикум з крос-платформного програмування");
 Console.WriteLine("Студент: Кертичак Дмитро, група ФЕІ-37");
@@ -25,10 +49,50 @@ Console.WriteLine($"RID (визначено)       : {report.DetectedRid}");
 Console.WriteLine($"RID (від .NET)        : {report.ReportedRid}");
 Console.WriteLine($"Каталог застосунку    : {report.BaseDirectory}");
 Console.WriteLine($"Поточний каталог      : {Environment.CurrentDirectory}");
+Console.WriteLine($"Профіль               : {options.EnvironmentName}");
+Console.WriteLine($"Рівень логування      : {options.Logging.MinimumLevel}");
+Console.WriteLine($"Файл даних            : {storage.ResolveFullPath(AppContext.BaseDirectory)}");
+Console.WriteLine($"Валюта                : {options.Orders.Currency}");
+var apiKey = config["Integration:ApiKey"];
+Console.WriteLine(string.IsNullOrWhiteSpace(apiKey)
+    ? "ApiKey                : не заданий"
+    : $"ApiKey                : присутній, довжина {apiKey.Length}");
 Console.WriteLine(new string('-', 52));
 Console.WriteLine("Предметна область: Замовлення (клієнт, товар, замовлення, рядок замовлення)");
+Console.WriteLine($"Файл даних            : {dataFile}");
 
 Console.WriteLine();
+
+//lab9: зіпсований файл даних дає повідомлення, а не stack trace
+if (args.Contains("--file") || args.Contains("export"))
+{
+    try
+    {
+        new FileOrderStore(dataFile).List();
+    }
+    catch (DomainException ex)
+    {
+        Console.WriteLine(ex.Message);
+        return 3;
+    }
+}
+
+//lab9: експорт колекції в JSON
+if (args.Contains("export"))
+{
+    var target = new FileOrderStore(dataFile);
+    int exported = 0;
+    foreach (Order o in SampleData.Orders())
+    {
+        if (target.GetById(o.Id) is not null) continue;
+        target.Add(o);
+        exported++;
+    }
+    Console.WriteLine($"Експортовано записів: {exported}");
+    Console.WriteLine($"Усього у файлі: {target.List().Count}");
+    return 0;
+}
+
 if (args.Contains("--domain"))
 {
     Console.WriteLine("=== Сценарій 1: успіх ===");
@@ -136,7 +200,7 @@ if (args.Contains("--events"))
 {
     Console.WriteLine("=== Лаба 6: події ===");
 
-    StoreSetup eventsSetup = StoreFactory.Create(args);
+    StoreSetup eventsSetup = StoreFactory.Create(args, dataFile);
     var eventsService = new OrderService(eventsSetup.Store);
     Console.WriteLine($"Сховище: {eventsSetup.Name}");
 
@@ -244,7 +308,7 @@ if (args.Contains("--sinks"))
 {
     Console.WriteLine("=== Лаба 6 extra: INotificationSink ===");
 
-    StoreSetup sinksSetup = StoreFactory.Create(args);
+    StoreSetup sinksSetup = StoreFactory.Create(args, dataFile);
     
     Console.WriteLine($"Сховище: {sinksSetup.Name}");
     var sinksLogPath = Path.Combine(AppContext.BaseDirectory, "logs", "sinks.log");
@@ -275,9 +339,9 @@ if (args.Contains("--sinks"))
 if (args.Contains("--import"))
 {
     string importPath = args.SkipWhile(a => a != "--import").Skip(1)
-        .FirstOrDefault(a => !a.StartsWith("--")) ?? Path.Combine("data", "import-orders.json");
+        .FirstOrDefault(a => !a.StartsWith("--")) ?? Path.Combine(AppContext.BaseDirectory, "samples", "import-orders.json");
 
-    var importService = new OrderService(StoreFactory.Create(args).Store);
+    var importService = new OrderService(StoreFactory.Create(args, dataFile).Store);
     int events = 0;
     importService.Changed += (_, _) => events++;
 
@@ -339,7 +403,7 @@ if (args.Contains("report-lazy"))
 
 if (args.Any(a => a.StartsWith("report-")))
 {
-    var items = new OrderService(StoreFactory.Create(args).Store).All();
+    var items = new OrderService(StoreFactory.Create(args, dataFile).Store).All();
     var command = args.FirstOrDefault(a => !a.StartsWith("--")) ?? "report-top";
 
     switch (command)
@@ -356,7 +420,7 @@ if (args.Any(a => a.StartsWith("report-")))
                 Console.WriteLine($" {g.Key,-10} замовлень: {g.Count,3} сумарно: {g.TotalAmount,10:F2}");
             break;
         case "report-customers":
-            foreach (var c in ReportService.TopCustomers(items, 5))
+            foreach (var c in ReportService.TopCustomers(items, 4))
                 Console.WriteLine($" {c.Key,-8} замовлень: {c.Count,3} сумарно: {c.TotalAmount,10:F2}");
             break;
         case "report-sum":
@@ -418,7 +482,7 @@ if (args.Any(a => a.StartsWith("report-")))
 if (args.Length == 0 || args.Contains("--file") || args.Contains("--cache"))
 {
         // ===== Composition root: вибір сховища винесено у StoreFactory =====
-    StoreSetup setup = StoreFactory.Create(args);
+    StoreSetup setup = StoreFactory.Create(args, dataFile);
     var orderService = new OrderService(setup.Store);
     // ===================================================================
 
@@ -495,7 +559,7 @@ if (args.Length == 0 || args.Contains("--file") || args.Contains("--cache"))
     return 0;
 }
 
-string path = args.Length > 0 ? args[0] : Path.Combine("data", "sample.csv");
+string path = args.Length > 0 ? args[0] :Path.Combine(AppContext.BaseDirectory, "samples", "sample.csv");
 
 if (!File.Exists(path))
 {
@@ -586,10 +650,9 @@ public sealed record StoreSetup(
  
  public static class StoreFactory
 {
-    public static StoreSetup Create(string[] args)
+    public static StoreSetup Create(string[] args, string dataPath)
     {
         bool useFile = args.Contains("--file");
-        string dataPath = Path.Combine(AppContext.BaseDirectory, "data", "orders.json");
 
         IOrderStore store = useFile
             ? new FileOrderStore(dataPath)
