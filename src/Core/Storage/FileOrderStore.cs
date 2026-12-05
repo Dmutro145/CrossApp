@@ -19,6 +19,7 @@ public sealed class FileOrderStore(string path) : IOrderStore
     private readonly Dictionary<string, Order> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly string _path = Path.GetFullPath(path);
     private bool _loaded;
+    private readonly object _sync = new();
 
     private void EnsureLoaded()
     {
@@ -55,42 +56,59 @@ public sealed class FileOrderStore(string path) : IOrderStore
         File.Move(tmp, _path, overwrite: true);
     }
 
-    public IReadOnlyList<Order> List()
+        public IReadOnlyList<Order> List()
     {
-        EnsureLoaded();
-        return _cache.Values.ToList();
+        lock (_sync)
+        {
+            EnsureLoaded();
+            return _cache.Values.ToList();
+        }
     }
 
     public Order? GetById(string id)
     {
-        EnsureLoaded();
-        return _cache.GetValueOrDefault(id);
+        lock (_sync)
+        {
+            EnsureLoaded();
+            return _cache.GetValueOrDefault(id);
+        }
     }
 
     public void Add(Order order)
     {
         ArgumentNullException.ThrowIfNull(order);
-        EnsureLoaded();
 
-        if (_cache.ContainsKey(order.Id))
-            throw new DomainException($"Замовлення з id={order.Id} уже існує.");
+        lock (_sync)
+        {
+            EnsureLoaded();
 
-        _cache.Add(order.Id, order);
-        Flush();
+            if (!_cache.TryAdd(order.Id, order))
+                throw new DomainException($"Замовлення з id={order.Id} уже існує.");
+
+            Flush();
+        }
     }
 
     public void Update(Order order)
     {
-        EnsureLoaded();
-        _cache[order.Id] = order;
-        Flush();
+        ArgumentNullException.ThrowIfNull(order);
+
+        lock (_sync)
+        {
+            EnsureLoaded();
+            _cache[order.Id] = order;
+            Flush();
+        }
     }
 
     public bool Remove(string id)
     {
-        EnsureLoaded();
-        if (!_cache.Remove(id)) return false;
-        Flush();
-        return true;
+        lock (_sync)
+        {
+            EnsureLoaded();
+            if (!_cache.Remove(id)) return false;
+            Flush();
+            return true;
+        }
     }
 }

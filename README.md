@@ -196,3 +196,48 @@ dotnet run --project src/Cli -- --import --file # імпорт із samples/impo
 
 JSON пишеться в camelCase, кирилиця не екранується. Запис атомарний: спочатку `.tmp`, потім `File.Move`.
 Для пошкодженого файлу даних виводиться повідомлення без stack trace.
+
+## Лабораторна робота 10: Minimal API
+
+### Запуск
+```bash
+dotnet run --project src/Api
+```
+Порт: `http://localhost:5080` (задано в `src/Api/Properties/launchSettings.json`).
+У Development доступні Scalar UI `/scalar/v1` та документ `/openapi/v1.json`.
+Дані зберігаються в пам'яті та зникають після зупинки API.
+
+### Маршрути
+
+| Метод | Шлях | Тіло | Коди відповідей |
+|---|---|---|---|
+| GET | `/health` | немає | 200 |
+| GET | `/api/orders` | немає | 200 |
+| GET | `/api/orders/{id}` | немає | 200, 404 |
+| GET | `/api/orders/{id}/total` | немає | 200, 404 |
+| POST | `/api/orders` | `SaveOrderRequest` | 201, 400 |
+| PUT | `/api/orders/{id}` | `SaveOrderRequest` | 200, 400, 404, 409 |
+| DELETE | `/api/orders/{id}` | немає | 204, 404 |
+
+### Приклади curl (bash)
+
+```bash
+# створити (201 + Location)
+curl -i -X POST http://localhost:5080/api/orders -H "Content-Type: application/json" \
+  -d '{"customer":"C-100","lines":[{"productId":"P-1","productName":"Цемент","price":185.5,"quantity":4}]}'
+
+# помилка валідації (400)
+curl -i -X POST http://localhost:5080/api/orders -H "Content-Type: application/json" \
+  -d '{"customer":"","lines":[]}'
+
+# отримати, сума, видалити (замініть {id})
+curl -i http://localhost:5080/api/orders/{id}
+curl -i http://localhost:5080/api/orders/{id}/total
+curl -i -X DELETE http://localhost:5080/api/orders/{id}
+```
+
+У PowerShell тіло передається через конвеєр:
+
+```powershell
+'{"customer":"C-100","lines":[{"productId":"P-1","productName":"Cement","price":185.5,"quantity":4}]}' | curl.exe -i -X POST http://localhost:5080/api/orders -H "Content-Type: application/json" --data-binary "@-"
+```

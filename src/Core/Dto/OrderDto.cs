@@ -13,4 +13,5 @@ public sealed record OrderDto(
     string CustomerId,
     bool IsConfirmed,
     IReadOnlyList<OrderLineDto> Lines,
-    string? Status = null);
+    string? Status = null,
+    DateTimeOffset? CreatedAt = null);

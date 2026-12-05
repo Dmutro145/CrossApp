@@ -15,19 +15,21 @@ public sealed class Order
 
     public string Id { get; }
     public string CustomerId { get; }
+    public DateTimeOffset CreatedAt { get; }
     public OrderStatus Status { get; private set; } = OrderStatus.Draft;
     public bool IsConfirmed => Status == OrderStatus.Confirmed;
     public IReadOnlyList<OrderLine> Lines => _lines.AsReadOnly();
 
     public decimal Total => _lines.Sum(l => l.LineTotal);
 
-    private Order(string id, string customerId)
+    private Order(string id, string customerId, DateTimeOffset createdAt)
     {
         Id = id;
         CustomerId = customerId;
+        CreatedAt = createdAt;
     }
 
-    public static Order Create(string id, string customerId)
+    public static Order Create(string id, string customerId, DateTimeOffset? createdAt = null)
     {
         if (string.IsNullOrWhiteSpace(id))
             throw new ArgumentException("Ідентифікатор замовлення обов'язковий", nameof(id));
@@ -35,7 +37,7 @@ public sealed class Order
         if (string.IsNullOrWhiteSpace(customerId))
             throw new ArgumentException("Ідентифікатор клієнта обов'язковий", nameof(customerId));
 
-        return new Order(id.Trim(), customerId.Trim());
+        return new Order(id.Trim(), customerId.Trim(), createdAt ?? DateTimeOffset.UtcNow);
     }
 
     public void AddLine(string productId, string name, decimal price, int quantity)
@@ -81,14 +83,15 @@ public sealed class Order
 
     // ЗМІНЕНО: у DTO додано Status.ToString() останнім аргументом
     public OrderDto ToDto() =>
-        new(Id, CustomerId, IsConfirmed, _lines.Select(l => l.ToDto()).ToList(), Status.ToString());
+        new(Id, CustomerId, IsConfirmed, _lines.Select(l => l.ToDto()).ToList(), Status.ToString(), CreatedAt);
 
     // ЗМІНЕНО: відновлюємо статус (Draft / Confirmed / Cancelled), а не лише IsConfirmed
     public static Order FromDto(OrderDto dto)
     {
         ArgumentNullException.ThrowIfNull(dto);
 
-        var order = Create(dto.Id, dto.CustomerId);
+                // Старі файли без CreatedAt: фіксована дата, щоб значення не змінювалось між запусками
+        var order = Create(dto.Id, dto.CustomerId, dto.CreatedAt ?? DateTimeOffset.UnixEpoch);
 
         foreach (OrderLineDto line in dto.Lines ?? [])
             order.AddLine(line.ProductId, line.Name, line.Price, line.Quantity);
