@@ -483,3 +483,8 @@ $RECYCLE.BIN/
 
 TestResults/
 coverage/
+
+# SQLite (лаб. 11): файл БД відтворюється командою dotnet ef database update
+*.db
+*.db-shm
+*.db-wal

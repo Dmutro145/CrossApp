@@ -5,8 +5,24 @@ using Core.Storage;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Scalar.AspNetCore;
+using Microsoft.Data.Sqlite;
+using Infrastructure;
+using Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Рядок підключення з конфігурації (appsettings + env ConnectionStrings__AppDb)
+var raw = builder.Configuration.GetConnectionString("AppDb") ?? "Data Source=data/app.db";
+var csb = new SqliteConnectionStringBuilder(raw);
+
+if (!Path.IsPathRooted(csb.DataSource))
+{
+    // відносний шлях - завжди від каталогу застосунку, а не від cwd
+    var full = Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath, csb.DataSource));
+    Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+    csb.DataSource = full;
+}
 
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();                      // формат помилок RFC 9457
@@ -14,10 +30,15 @@ builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 
 // Нерозібране тіло запиту дає чисту відповідь 400 без деталей винятку
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
-builder.Services.AddSingleton<IOrderStore, InMemoryOrderStore>();
+builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(csb.ConnectionString));
+builder.Services.AddScoped<IOrderStore, EfOrderStore>();
 
 var app = builder.Build();
-
+using (var scope = app.Services.CreateScope())
+{
+    if (app.Environment.IsDevelopment())   // у Production міграції застосовуються командою ef
+        scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+}
 app.UseExceptionHandler();   // виняток не потрапляє клієнту
 app.UseStatusCodePages();    // порожні 400/404/409 отримують тіло ProblemDetails
 

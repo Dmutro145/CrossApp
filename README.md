@@ -241,3 +241,38 @@ curl -i -X DELETE http://localhost:5080/api/orders/{id}
 ```powershell
 '{"customer":"C-100","lines":[{"productId":"P-1","productName":"Cement","price":185.5,"quantity":4}]}' | curl.exe -i -X POST http://localhost:5080/api/orders -H "Content-Type: application/json" --data-binary "@-"
 ```
+
+## Лабораторна робота 11: EF Core + SQLite
+
+Сховище замінено на SQLite через `EfOrderStore` (`src/Infrastructure`), що реалізує незмінений `IOrderStore`.
+Core не залежить від EF Core, маршрути та формат JSON з лаби 10 не змінилися.
+
+Залежності: `Api → Infrastructure → Core`.
+Схема: `Orders` (1) — (N) `OrderLines`, зовнішній ключ `OrderId`, `ON DELETE CASCADE`.
+
+### Рядок підключення
+Ключ `ConnectionStrings:AppDb` у `src/Api/appsettings.json` (за замовчуванням `Data Source=data/app.db`).
+Змінна середовища: `ConnectionStrings__AppDb`. Відносний шлях рахується від `ContentRootPath`
+(для Api це `src/Api`), тому файл БД: `src/Api/data/app.db`. Каталог створюється автоматично.
+
+### Міграції
+Інструмент (один раз на машину): `dotnet tool install --global dotnet-ef --version "10.*"`
+
+```bash
+dotnet ef migrations add <Назва> --project src/Infrastructure --startup-project src/Api
+dotnet ef database update --project src/Infrastructure --startup-project src/Api
+dotnet ef migrations list --project src/Infrastructure --startup-project src/Api
+dotnet ef migrations script --project src/Infrastructure --startup-project src/Api
+```
+
+У Development міграції також застосовуються автоматично під час старту Api. Файли міграцій у git, файл БД — ні.
+
+### Як скинути БД
+```bash
+dotnet ef database drop --project src/Infrastructure --startup-project src/Api
+dotnet ef database update --project src/Infrastructure --startup-project src/Api
+```
+Або вручну видалити `src/Api/data/app.db*` (разом із `-shm` і `-wal`) і виконати `database update`.
+
+### Перегляд БД
+`sqlite3 src/Api/data/app.db ".tables"` або DB Browser for SQLite.
