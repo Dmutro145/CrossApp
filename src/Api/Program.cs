@@ -9,6 +9,7 @@ using Microsoft.Data.Sqlite;
 using Infrastructure;
 using Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +26,9 @@ if (!Path.IsPathRooted(csb.DataSource))
 }
 
 builder.Services.AddOpenApi();
+// Єдиний стиль імен JSON на межі API
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
 builder.Services.AddProblemDetails();                      // формат помилок RFC 9457
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 
