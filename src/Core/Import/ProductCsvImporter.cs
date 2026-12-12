@@ -31,13 +31,13 @@ public static class ProductCsvImporter
                 case ParseOk ok:
                     items.Add(ok.Value);
                     break;
-               case ParseFailed failed:
-            {
-                string message = $"рядок {number}: {failed.Reason}";
-                errors.Add(message);
-                onSkipped?.Invoke(message);   //lab6 extra: звіт про пропущений рядок
-                break;
-            }
+                case ParseFailed failed:
+                    {
+                        string message = $"рядок {number}: {failed.Reason}";
+                        errors.Add(message);
+                        onSkipped?.Invoke(message);   //lab6 extra: звіт про пропущений рядок
+                        break;
+                    }
             }
         }
 

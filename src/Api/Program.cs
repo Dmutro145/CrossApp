@@ -1,15 +1,14 @@
+using System.Text.Json;
 using Api.Endpoints;
 using Core;
 using Core.Abstractions;
-using Core.Storage;
-using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
-using Scalar.AspNetCore;
-using Microsoft.Data.Sqlite;
 using Infrastructure;
 using Infrastructure.Persistence;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 

@@ -1,4 +1,5 @@
 namespace Core.Domain;
+
 using Core.Dto;
 
 public sealed class OrderLine
@@ -37,14 +38,14 @@ public sealed class OrderLine
             price,
             quantity);
     }
-        public OrderLineDto ToDto() => new(ProductId, Name, Price, Quantity);
+    public OrderLineDto ToDto() => new(ProductId, Name, Price, Quantity);
 
     public static OrderLine FromDto(OrderLineDto dto)
     {
         ArgumentNullException.ThrowIfNull(dto);
         return Create(dto.ProductId, dto.Name, dto.Price, dto.Quantity);
     }
-    
+
     public decimal LineTotal => Price * Quantity;
 
     public override string ToString() =>

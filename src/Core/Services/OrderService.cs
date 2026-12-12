@@ -14,7 +14,7 @@ public sealed class OrderService(IOrderStore store, params INotificationSink[] s
     //lab6
     public event EventHandler<OrderChangedEventArgs>? Changed;
 
-   private void OnChanged(Order order, OrderChangeKind kind)
+    private void OnChanged(Order order, OrderChangeKind kind)
     {
         var args = new OrderChangedEventArgs(order.Id, kind, order.Lines.Count, order.Total);
         Changed?.Invoke(this, args);   // подія: підписники в Cli
@@ -119,8 +119,8 @@ public sealed class OrderService(IOrderStore store, params INotificationSink[] s
         ArgumentNullException.ThrowIfNull(predicate);
         return _store.List().Where(predicate).ToList();
     }
-   //Extra lab6.1
-   private readonly INotificationSink[] _sinks = sinks;
+    //Extra lab6.1
+    private readonly INotificationSink[] _sinks = sinks;
 
     private Order GetOrThrow(string id) =>
         _store.GetById(id) ?? throw new DomainException($"Немає замовлення з id={id}.");

@@ -1,4 +1,5 @@
 namespace Core.Domain;
+
 using Core.Dto;
 
 //Extralab5.3
@@ -90,7 +91,7 @@ public sealed class Order
     {
         ArgumentNullException.ThrowIfNull(dto);
 
-                // Старі файли без CreatedAt: фіксована дата, щоб значення не змінювалось між запусками
+        // Старі файли без CreatedAt: фіксована дата, щоб значення не змінювалось між запусками
         var order = Create(dto.Id, dto.CustomerId, dto.CreatedAt ?? DateTimeOffset.UnixEpoch);
 
         foreach (OrderLineDto line in dto.Lines ?? [])
