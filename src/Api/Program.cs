@@ -33,7 +33,20 @@ builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false
 builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(csb.ConnectionString));
 builder.Services.AddScoped<IOrderStore, EfOrderStore>();
 
+var webOrigin = builder.Configuration["Cors:WebOrigin"]
+    ?? throw new InvalidOperationException("Не задано Cors:WebOrigin");
+
+// CORS потрібен браузерним клієнтам з іншим origin (Blazor WebAssembly).
+// Interactive Server викликає Api з сервера Web, тому на нього CORS не впливає.
+builder.Services.AddCors(o => o.AddPolicy("Web", p => p
+    .WithOrigins(webOrigin)      // точний origin: схема + хост + порт, без слеша в кінці
+    .AllowAnyHeader()
+    .AllowAnyMethod()));
+
 var app = builder.Build();
+app.UseCors("Web");   // до MapOrders(), інакше політика не застосується до маршрутів
+app.MapOrders();
+
 using (var scope = app.Services.CreateScope())
 {
     if (app.Environment.IsDevelopment())   // у Production міграції застосовуються командою ef
@@ -50,8 +63,6 @@ if (app.Environment.IsDevelopment())
 }
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
-app.MapOrders();
-
 app.Run();
 
 // Порушення бізнес-правила - це конфлікт зі станом ресурсу, а не помилка сервера

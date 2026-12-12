@@ -1,0 +1,133 @@
+@page "/orders/new"
+@page "/orders/{Id}"
+@inject OrdersApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>@(IsNew ? "Нове замовлення" : "Редагування замовлення")</PageTitle>
+<h1>@(IsNew ? "Нове замовлення" : "Редагування замовлення")</h1>
+
+@if (loadError is not null)
+{
+    <div class="alert alert-danger">@loadError</div>
+    <a href="/orders">До списку</a>
+}
+else if (model is null)
+{
+    <p><em>Завантаження…</em></p>
+}
+else
+{
+    @if (result is { Ok: false })
+    {
+        <div class="alert alert-danger">@result.Message</div>
+    }
+
+    <EditForm Model="model" OnValidSubmit="SaveAsync">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="mb-3">
+            <label class="form-label">Клієнт</label>
+            <InputText class="form-control" @bind-Value="model.Customer" />
+            <ValidationMessage For="() => model.Customer" />
+            @foreach (var e in Err("Customer")) { <div class="text-danger small">@e</div> }
+        </div>
+
+        <h4>Рядки замовлення</h4>
+        @foreach (var e in Err("Lines")) { <div class="text-danger small">@e</div> }
+
+        @for (var i = 0; i < model.Lines.Count; i++)
+        {
+            var index = i;
+            var line = model.Lines[i];
+            <div class="row g-2 mb-2 align-items-start">
+                <div class="col-md-2">
+                    <label class="form-label">Код</label>
+                    <InputText class="form-control" placeholder="Код" @bind-Value="line.ProductId" />
+                    @foreach (var e in Err($"Lines[{index}].ProductId")) { <div class="text-danger small">@e</div> }
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Назва</label>
+                    <InputText class="form-control" placeholder="Назва" @bind-Value="line.ProductName" />
+                    @foreach (var e in Err($"Lines[{index}].ProductName")) { <div class="text-danger small">@e</div> }
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">Ціна</label>
+                    <InputNumber class="form-control" placeholder="Ціна" @bind-Value="line.Price" />
+                    @foreach (var e in Err($"Lines[{index}].Price")) { <div class="text-danger small">@e</div> }
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">К-сть</label>
+                    <InputNumber class="form-control" placeholder="К-сть" @bind-Value="line.Quantity" />
+                    @foreach (var e in Err($"Lines[{index}].Quantity")) { <div class="text-danger small">@e</div> }
+                </div>
+                <div class="col-md-2">
+                    <button type="button" class="btn btn-outline-danger" @onclick="() => model.Lines.RemoveAt(index)">Видалити</button>
+                </div>
+            </div>
+        }
+
+        <button type="button" class="btn btn-outline-secondary mb-3" @onclick="() => model.Lines.Add(new OrderLineModel())">+ Рядок</button>
+        <p><strong>Сума: @model.Total.ToString("N2")</strong></p>
+
+        <button type="submit" class="btn btn-primary" disabled="@saving">Зберегти</button>
+        <a class="btn btn-link" href="/orders">Скасувати</a>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    private OrderModel? model;
+    private ApiResult? result;
+    private string? loadError;
+    private bool saving;
+
+    private bool IsNew => string.IsNullOrEmpty(Id);
+
+    // OnParametersSetAsync, а не OnInitializedAsync: Id може змінитися без пересоздання компонента
+    protected override async Task OnParametersSetAsync()
+    {
+        loadError = null;
+        result = null;
+
+        if (IsNew)
+        {
+            model = new OrderModel { Lines = { new OrderLineModel() } };
+            return;
+        }
+
+        model = null;
+        try
+        {
+            model = await Api.FindAsync(Id!);
+            if (model is null)
+                loadError = "Замовлення не знайдено - можливо, його вже видалили.";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            loadError = "Api недоступний. Перевірте, чи запущено src/Api.";
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        saving = true;
+        try
+        {
+            result = IsNew ? await Api.CreateAsync(model!) : await Api.UpdateAsync(model!);
+        }
+        finally
+        {
+            saving = false;
+        }
+
+        if (result.Ok) Nav.NavigateTo("/orders");
+    }
+
+    // Помилки 400 від сервера для конкретного поля (ключі: "Customer", "Lines[0].Price")
+    private IEnumerable<string> Err(string key) =>
+        result?.Errors is { } errors
+            ? errors.Where(p => string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase)).SelectMany(p => p.Value)
+            : [];
+}

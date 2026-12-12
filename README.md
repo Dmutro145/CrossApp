@@ -276,3 +276,57 @@ dotnet ef database update --project src/Infrastructure --startup-project src/Api
 
 ### Перегляд БД
 `sqlite3 src/Api/data/app.db ".tables"` або DB Browser for SQLite.
+
+## Лабораторна 12. Blazor-клієнт (src/Web)
+
+**Шаблон:** Blazor Web App, .NET 10, режим **Interactive Server** (`--interactivity Server --all-interactive`).
+
+**Де виконується код:** компоненти (`.razor`) і C#-код сторінок виконуються **на сервері Web** (процес на порту 5090).
+Браузер отримує лише HTML і оновлення інтерфейсу через з'єднання **SignalR**.
+Виклики до Api робить сервер Web (`HttpClient`), тобто це запит **сервер → сервер**, а не з браузера.
+
+**Залежності:** `Web` не посилається на `Infrastructure` і не містить рядка підключення до БД.
+Він знає лише базову адресу Api та JSON-контракт `/api/orders`.
+
+**CORS:** в Api налаштована політика `Web` з origin із ключа `Cors:WebOrigin` (`http://localhost:5090`), а `UseCors("Web")` викликається перед `MapOrders()`.
+Вона потрібна клієнту, код якого виконується **в браузері** (Blazor WebAssembly або будь-який SPA з іншим origin): браузер блокує такі запити, поки Api не дозволить цей origin.
+У режимі **Interactive Server** запит до Api робить сервер Web (`HttpClient`), а не браузер, тому механізм CORS до нього не застосовується, і Web працює навіть без цієї політики.
+Scalar теж працює без CORS, бо відкривається з того самого origin, що й Api (5080).
+CORS не замінює автентифікацію, авторизацію чи валідацію: це лише браузерний механізм контролю міжджерельних запитів.
+
+### Порти і конфігурація
+
+| Процес | Проєкт | Адреса | Роль |
+|---|---|---|---|
+| Api | `src/Api` | http://localhost:5080 | HTTP-контракт, бізнес-правила, SQLite |
+| Web | `src/Web` | http://localhost:5090 | Blazor Web App (Interactive Server), клієнт Api |
+
+| Ключ | Файл | Значення | Призначення |
+|---|---|---|---|
+| `Api:BaseUrl` | `src/Web/appsettings.json` | `http://localhost:5080` | базова адреса Api для `OrdersApiClient` (`AddHttpClient`) |
+| `Cors:WebOrigin` | `src/Api/appsettings.json` | `http://localhost:5090` | origin, дозволений у CORS-політиці Api |
+
+### Запуск (два термінали)
+
+```
+# Термінал 1
+dotnet run --project src/Api --urls http://localhost:5080
+
+# Термінал 2
+dotnet run --project src/Web --urls http://localhost:5090
+```
+
+Перевірка контракту: `curl -s http://localhost:5080/api/orders`. Scalar UI: http://localhost:5080/scalar/v1.
+Очікувані рядки в терміналах: `Now listening on: http://localhost:5080` (Api) і `Now listening on: http://localhost:5090` (Web).
+
+### Сторінки Web
+
+| Сторінка | Маршрут UI | Виклик Api | Код відповіді |
+|---|---|---|---|
+| Список замовлень | `/orders` | `GET /api/orders` | 200 |
+| Нове замовлення | `/orders/new` | `POST /api/orders` | 201, 400 |
+| Редагування | `/orders/{id}` | `GET /api/orders/{id}`, `PUT /api/orders/{id}` | 200, 404, 400, 409 |
+
+Недоступний Api показується повідомленням «Api недоступний. Перевірте, чи запущено src/Api.»
+
+![Список замовлень](docs/lab12-list.png)

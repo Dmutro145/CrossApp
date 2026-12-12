@@ -1,0 +1,54 @@
+@page "/orders"
+@inject OrdersApiClient Api
+
+<PageTitle>Замовлення</PageTitle>
+<h1>Замовлення</h1>
+
+<a class="btn btn-primary mb-3" href="/orders/new">Додати</a>
+
+@if (error is not null)
+{
+    <div class="alert alert-danger">@error</div>
+}
+else if (items is null)
+{
+    <p><em>Завантаження…</em></p>
+}
+else if (items.Count == 0)
+{
+    <p>Записів ще немає.</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr><th>Клієнт</th><th>Дата</th><th>Статус</th><th>Сума</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (var item in items)
+            {
+                <tr>
+                    <td>@item.Customer</td>
+                    <td>@item.CreatedAt.LocalDateTime.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>@item.Status</td>
+                    <td>@item.Total.ToString("N2")</td>
+                    <td><a href="@($"/orders/{item.Id}")">Редагувати</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<OrderModel>? items;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { items = await Api.ListAsync(); }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+        {
+            error = "Api недоступний. Перевірте, чи запущено src/Api.";
+        }
+    }
+}
