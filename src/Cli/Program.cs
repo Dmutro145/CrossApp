@@ -339,7 +339,7 @@ if (args.Contains("--sinks"))
 if (args.Contains("--import"))
 {
     string importPath = args.SkipWhile(a => a != "--import").Skip(1)
-        .FirstOrDefault(a => !a.StartsWith("--")) ?? Path.Combine(AppContext.BaseDirectory, "samples", "import-orders.json");
+        .FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)) ?? Path.Combine(AppContext.BaseDirectory, "samples", "import-orders.json");
 
     var importService = new OrderService(StoreFactory.Create(args, dataFile).Store);
     int events = 0;
@@ -352,17 +352,17 @@ if (args.Contains("--import"))
 
     var importer = new JsonOrderImporter();
     //Extra2:lab8 (таймаут: --timeout=мс)
-    var timeoutArg = args.FirstOrDefault(a => a.StartsWith("--timeout="))?.Split('=')[1];
+    var timeoutArg = args.FirstOrDefault(a => a.StartsWith("--timeout=", StringComparison.Ordinal))?.Split('=')[1];
     //Extra3:lab8 (прогрес у відсотках)
     var progress = new ConsoleProgress();
     //Extra1:lab8 (--stream), Extra2:lab8 (таймаут), звичайний імпорт з прогресом
     Task<int> RunImport() =>
         timeoutArg is not null
             ? importService.ImportWithTimeoutAsync(importer, importPath,
-                TimeSpan.FromMilliseconds(int.Parse(timeoutArg)), cts.Token, progress)
+                TimeSpan.FromMilliseconds(int.Parse(timeoutArg, CultureInfo.InvariantCulture)), progress, cts.Token)
         : args.Contains("--stream")
             ? importService.ImportStreamAsync(importer, importPath, cts.Token)
-            : importService.ImportAsync(importer, importPath, cts.Token, progress);
+            : importService.ImportAsync(importer, importPath, progress, cts.Token);
 
     try
     {
@@ -401,10 +401,10 @@ if (args.Contains("report-lazy"))
     return 0;
 }
 
-if (args.Any(a => a.StartsWith("report-")))
+if (args.Any(a => a.StartsWith("report-", StringComparison.Ordinal)))
 {
     var items = new OrderService(StoreFactory.Create(args, dataFile).Store).All();
-    var command = args.FirstOrDefault(a => !a.StartsWith("--")) ?? "report-top";
+    var command = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)) ?? "report-top";
 
     switch (command)
     {

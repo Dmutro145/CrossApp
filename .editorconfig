@@ -17,3 +17,12 @@ csharp_style_namespace_declarations = file_scoped:suggestion
 dotnet_sort_system_directives_first = true
 dotnet_diagnostic.CA1001.severity = warning
 dotnet_diagnostic.IDE0005.severity = warning
+
+# У Program.cs типи оголошені поруч із top-level інструкціями
+[**/Program.cs]
+dotnet_diagnostic.CA1050.severity = none
+
+# Назви тестів виду Метод_Умова_Результат є звичною домовленістю, масиви в тестах некритичні
+[tests/**.cs]
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1861.severity = none

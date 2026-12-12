@@ -23,7 +23,7 @@ public sealed class OrderService(IOrderStore store, params INotificationSink[] s
     }
     //lab8
     public async Task<int> ImportAsync(IOrderImporter importer, string path,
-        CancellationToken ct = default, IProgress<int>? progress = null)
+        IProgress<int>? progress = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(importer);
 
@@ -51,7 +51,7 @@ public sealed class OrderService(IOrderStore store, params INotificationSink[] s
         ArgumentNullException.ThrowIfNull(importer);
 
         var added = 0;
-        await foreach (var order in importer.StreamAsync(path).WithCancellation(ct))
+        await foreach (var order in importer.StreamAsync(path, ct))
         {
             if (_store.GetById(order.Id) is not null) continue;
             _store.Add(order);
@@ -63,13 +63,13 @@ public sealed class OrderService(IOrderStore store, params INotificationSink[] s
 
     //lab8:extra2
     public async Task<int> ImportWithTimeoutAsync(IOrderImporter importer, string path,
-        TimeSpan timeout, CancellationToken userToken = default, IProgress<int>? progress = null)
+        TimeSpan timeout, IProgress<int>? progress = null, CancellationToken userToken = default)
     {
         using var timeoutCts = new CancellationTokenSource(timeout);
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(userToken, timeoutCts.Token);
         try
         {
-            return await ImportAsync(importer, path, linked.Token, progress);
+            return await ImportAsync(importer, path, progress, linked.Token);
         }
         catch (OperationCanceledException)
             when (timeoutCts.IsCancellationRequested && !userToken.IsCancellationRequested)
