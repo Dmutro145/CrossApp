@@ -48,6 +48,8 @@ builder.Services.AddCors(o => o.AddPolicy("Web", p => p
     .AllowAnyMethod()));
 
 var app = builder.Build();
+app.UseExceptionHandler();   // виняток не потрапляє клієнту
+app.UseStatusCodePages();    // порожні відповіді з помилкою отримують тіло ProblemDetails
 app.UseCors("Web");   // до MapOrders(), інакше політика не застосується до маршрутів
 app.MapOrders();
 
@@ -56,8 +58,6 @@ using (var scope = app.Services.CreateScope())
     if (app.Environment.IsDevelopment())   // у Production міграції застосовуються командою ef
         scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
 }
-app.UseExceptionHandler();   // виняток не потрапляє клієнту
-app.UseStatusCodePages();    // порожні 400/404/409 отримують тіло ProblemDetails
 
 // Документація доступна лише під час розробки
 if (app.Environment.IsDevelopment())
