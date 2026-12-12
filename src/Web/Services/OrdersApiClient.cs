@@ -34,19 +34,26 @@ public sealed class OrdersApiClient(HttpClient http)
             using var response = await http.SendAsync(request, ct);
 
             if (response.IsSuccessStatusCode) return new ApiResult(true);
-            if (response.StatusCode == HttpStatusCode.NotFound)
-                return new ApiResult(false, "Замовлення не знайдено - можливо, його вже видалили.");
-            if (response.StatusCode == HttpStatusCode.Conflict)
-                return new ApiResult(false, "Конфлікт: змінювати можна лише замовлення у статусі Draft.");
-            if (response.StatusCode != HttpStatusCode.BadRequest)
-                return new ApiResult(false, $"Сервер повернув {(int)response.StatusCode}.");
 
-            var problem = await response.Content.ReadFromJsonAsync<ValidationProblemResponse>(ct);
-            return new ApiResult(false, "Дані не пройшли перевірку.", problem?.Errors);
+            var problem = await ReadProblemAsync(response, ct);
+            if (problem?.Errors is { Count: > 0 } errors)
+                return new ApiResult(false, "Дані не пройшли перевірку.", errors);
+
+            var message = string.Join(": ",
+                new[] { problem?.Title, problem?.Detail }.Where(x => !string.IsNullOrWhiteSpace(x)));
+
+            return new ApiResult(false,
+                message.Length > 0 ? message : $"Сервер повернув {(int)response.StatusCode}.");
         }
         catch (HttpRequestException) // Api не запущений або недоступний по мережі
         {
             return new ApiResult(false, "Api недоступний. Перевірте, чи запущено src/Api.");
         }
     }
+
+    // Повідомлення беремо лише з ProblemDetails, а не з тексту винятку
+    private static async Task<ProblemResponse?> ReadProblemAsync(HttpResponseMessage response, CancellationToken ct) =>
+        response.Content.Headers.ContentType?.MediaType == "application/problem+json"
+            ? await response.Content.ReadFromJsonAsync<ProblemResponse>(ct)
+            : null;
 }
