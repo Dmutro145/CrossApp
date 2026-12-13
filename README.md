@@ -330,3 +330,18 @@ dotnet run --project src/Web --urls http://localhost:5090
 Недоступний Api показується повідомленням «Api недоступний. Перевірте, чи запущено src/Api.»
 
 ![Список замовлень](docs/lab12-list.png)
+
+## Архітектура
+
+Залежності спрямовані всередину, до доменної моделі (`A -> B` означає «A посилається на B»).
+
+```
+Core            -> нічого з наших проєктів
+Infrastructure  -> Core
+Api             -> Core, Infrastructure
+Cli             -> Core
+Web             -> лише HTTP-контракт Api (без ProjectReference)
+Core.Tests      -> Core
+```
+
+Інверсія залежностей: інтерфейс `IOrderStore` оголошено в `Core`, реалізація `EfOrderStore` лежить в `Infrastructure`, а з'єднує їх DI в `src/Api/Program.cs`.

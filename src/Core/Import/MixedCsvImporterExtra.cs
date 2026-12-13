@@ -2,6 +2,7 @@ using System.Globalization;
 using Core.Dto;
 
 namespace Core.Import;
+
 public sealed record MixedImportResult(
     IReadOnlyList<ProductDto> Products,
     IReadOnlyList<CustomerDto> Customers,

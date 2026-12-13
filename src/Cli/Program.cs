@@ -1,20 +1,20 @@
-﻿using Core;
 using System.Diagnostics;
 using System.Globalization;
-using Core.Dto;
-using Core.Import;
-using Core.Domain;
-using Core.Services;
-using Core.Storage;
+using System.Reflection;
+using Core;
 using Core.Abstractions;
-//lab6
-using Core.Events;
-//lab7
-using Core.Reports;
 //lab9
 using Core.Configuration;
+using Core.Domain;
+using Core.Dto;
+//lab6
+using Core.Events;
+using Core.Import;
+//lab7
+using Core.Reports;
+using Core.Services;
+using Core.Storage;
 using Microsoft.Extensions.Configuration;
-using System.Reflection;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
@@ -59,7 +59,6 @@ Console.WriteLine(string.IsNullOrWhiteSpace(apiKey)
     : $"ApiKey                : присутній, довжина {apiKey.Length}");
 Console.WriteLine(new string('-', 52));
 Console.WriteLine("Предметна область: Замовлення (клієнт, товар, замовлення, рядок замовлення)");
-Console.WriteLine($"Файл даних            : {dataFile}");
 
 Console.WriteLine();
 
@@ -136,7 +135,6 @@ if (args.Contains("--domain"))
 
     TryDo("DTO: підтверджене без рядків", () => Order.FromDto(emptyConfirmed));
     TryDo("DTO: від'ємна кількість у рядку", () => Order.FromDto(badQuantity));
-    TryDo("DTO: порожній Id", () => Order.FromDto(noId));
 
     //Extra lab5.1
     TryDo("DTO: порожній Id", () => Order.FromDto(noId));
@@ -285,8 +283,8 @@ if (args.Contains("--events"))
 
     Console.WriteLine($"Замовлень у сховищі: {eventsService.All().Count}");
     Console.WriteLine($"Подій отримано: {changes}"); // +1 лише від лямбди
-    
-        // Func замість події: тут потрібне значення у відповідь
+
+    // Func замість події: тут потрібне значення у відповідь
     Console.WriteLine("=== Пошук через Func<Order, bool> ===");
 
     var confirmed = eventsService.Search(ord => ord.Status == OrderStatus.Confirmed);
@@ -309,7 +307,7 @@ if (args.Contains("--sinks"))
     Console.WriteLine("=== Лаба 6 extra: INotificationSink ===");
 
     StoreSetup sinksSetup = StoreFactory.Create(args, dataFile);
-    
+
     Console.WriteLine($"Сховище: {sinksSetup.Name}");
     var sinksLogPath = Path.Combine(AppContext.BaseDirectory, "logs", "sinks.log");
     var fileSink = new FileSink(sinksLogPath);       // конструктор створює каталог
@@ -339,7 +337,7 @@ if (args.Contains("--sinks"))
 if (args.Contains("--import"))
 {
     string importPath = args.SkipWhile(a => a != "--import").Skip(1)
-        .FirstOrDefault(a => !a.StartsWith("--")) ?? Path.Combine(AppContext.BaseDirectory, "samples", "import-orders.json");
+        .FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)) ?? Path.Combine(AppContext.BaseDirectory, "samples", "import-orders.json");
 
     var importService = new OrderService(StoreFactory.Create(args, dataFile).Store);
     int events = 0;
@@ -348,21 +346,20 @@ if (args.Contains("--import"))
     using var cts = new CancellationTokenSource();
     Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
     if (args.Contains("--cancel-now")) cts.Cancel();   // для демонстрації скасування
-    // для демонстрації таймауту: cts.CancelAfter(TimeSpan.FromSeconds(2));
 
     var importer = new JsonOrderImporter();
     //Extra2:lab8 (таймаут: --timeout=мс)
-    var timeoutArg = args.FirstOrDefault(a => a.StartsWith("--timeout="))?.Split('=')[1];
+    var timeoutArg = args.FirstOrDefault(a => a.StartsWith("--timeout=", StringComparison.Ordinal))?.Split('=')[1];
     //Extra3:lab8 (прогрес у відсотках)
     var progress = new ConsoleProgress();
     //Extra1:lab8 (--stream), Extra2:lab8 (таймаут), звичайний імпорт з прогресом
     Task<int> RunImport() =>
         timeoutArg is not null
             ? importService.ImportWithTimeoutAsync(importer, importPath,
-                TimeSpan.FromMilliseconds(int.Parse(timeoutArg)), cts.Token, progress)
+                TimeSpan.FromMilliseconds(int.Parse(timeoutArg, CultureInfo.InvariantCulture)), progress, cts.Token)
         : args.Contains("--stream")
             ? importService.ImportStreamAsync(importer, importPath, cts.Token)
-            : importService.ImportAsync(importer, importPath, cts.Token, progress);
+            : importService.ImportAsync(importer, importPath, progress, cts.Token);
 
     try
     {
@@ -401,10 +398,10 @@ if (args.Contains("report-lazy"))
     return 0;
 }
 
-if (args.Any(a => a.StartsWith("report-")))
+if (args.Any(a => a.StartsWith("report-", StringComparison.Ordinal)))
 {
     var items = new OrderService(StoreFactory.Create(args, dataFile).Store).All();
-    var command = args.FirstOrDefault(a => !a.StartsWith("--")) ?? "report-top";
+    var command = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)) ?? "report-top";
 
     switch (command)
     {
@@ -481,7 +478,7 @@ if (args.Any(a => a.StartsWith("report-")))
 
 if (args.Length == 0 || args.Contains("--file") || args.Contains("--cache"))
 {
-        // ===== Composition root: вибір сховища винесено у StoreFactory =====
+    // ===== Composition root: вибір сховища винесено у StoreFactory =====
     StoreSetup setup = StoreFactory.Create(args, dataFile);
     var orderService = new OrderService(setup.Store);
     // ===================================================================
@@ -502,12 +499,12 @@ if (args.Length == 0 || args.Contains("--file") || args.Contains("--cache"))
 
     Console.WriteLine($"Усього замовлень: {orderService.All().Count}");
     foreach (Order o in orderService.All())
-          Console.WriteLine($" {o.Id,-12} {o.CustomerId,-6} {o.Status,-10} {o.Lines.Count,3} {o.Total,10:F2}");
+        Console.WriteLine($" {o.Id,-12} {o.CustomerId,-6} {o.Status,-10} {o.Lines.Count,3} {o.Total,10:F2}");
     Console.WriteLine();
-    
+
 
     //lab5.2Extra
-        Console.WriteLine();
+    Console.WriteLine();
     Console.WriteLine("=== Пошук з Func<Order, bool> ===");
 
     var confirmed = orderService.Search(o => o.Status == OrderStatus.Confirmed);
@@ -559,7 +556,7 @@ if (args.Length == 0 || args.Contains("--file") || args.Contains("--cache"))
     return 0;
 }
 
-string path = args.Length > 0 ? args[0] :Path.Combine(AppContext.BaseDirectory, "samples", "sample.csv");
+string path = args.Length > 0 ? args[0] : Path.Combine(AppContext.BaseDirectory, "samples", "sample.csv");
 
 if (!File.Exists(path))
 {
@@ -601,9 +598,9 @@ void ReportSkipped(string message)
 
 ImportResult<ProductDto>? result = Path.GetExtension(path).ToLowerInvariant() switch
 {
-    ".csv"  => ProductCsvImporter.Load(path, ReportSkipped),
+    ".csv" => ProductCsvImporter.Load(path, ReportSkipped),
     ".json" => ProductJsonImporter.Load(path),
-    _       => null
+    _ => null
 };
 
 if (result is null)
@@ -647,8 +644,8 @@ public sealed record StoreSetup(
     string Name,
     CachingOrderStore? Caching,
     string? FilePath);
- 
- public static class StoreFactory
+
+public static class StoreFactory
 {
     public static StoreSetup Create(string[] args, string dataPath)
     {
@@ -702,7 +699,7 @@ public sealed class FileSink : INotificationSink
     }
 }
 
- //lab8:extra3
+//lab8:extra3
 public sealed class ConsoleProgress : IProgress<int>
 {
     public void Report(int percent)

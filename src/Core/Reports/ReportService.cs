@@ -55,8 +55,8 @@ public static class ReportService
     // Навмисно IEnumerable, а не List: для демо відкладеного виконання запит не має виконуватися одразу
     public static IEnumerable<Order> CheapOrdersLazy(IEnumerable<Order> source, decimal threshold) =>
        source.Where(o => o.Total < threshold);
-       
-      // 5) GroupJoin: клієнти × замовлення, зведений DTO (клієнти без замовлень теж потрапляють)
+
+    // 5) GroupJoin: клієнти × замовлення, зведений DTO (клієнти без замовлень теж потрапляють)
     public static IReadOnlyList<CustomerSummary> CustomerTotals(
         IEnumerable<CustomerDto> customers, IEnumerable<Order> orders) =>
         customers.GroupJoin(orders,
@@ -64,7 +64,7 @@ public static class ReportService
                     o => o.CustomerId,
                     (c, os) => new CustomerSummary(c.Id, c.Name, os.Count(), os.Sum(o => o.Total)))
                 .OrderByDescending(s => s.TotalAmount).ThenBy(s => s.CustomerId, StringComparer.Ordinal)
-                .ToList(); 
+                .ToList();
 
     // Варіант A: один ланцюжок, одна матеріалізація в кінці
     public static IReadOnlyList<GroupSummary> TopConfirmedCustomers(IEnumerable<Order> source, int n) =>

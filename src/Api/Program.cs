@@ -1,14 +1,14 @@
+using System.Text.Json;
 using Api.Endpoints;
 using Core;
 using Core.Abstractions;
-using Core.Storage;
-using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
-using Scalar.AspNetCore;
-using Microsoft.Data.Sqlite;
 using Infrastructure;
 using Infrastructure.Persistence;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +25,9 @@ if (!Path.IsPathRooted(csb.DataSource))
 }
 
 builder.Services.AddOpenApi();
+// Єдиний стиль імен JSON на межі API
+builder.Services.ConfigureHttpJsonOptions(o =>
+    o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase);
 builder.Services.AddProblemDetails();                      // формат помилок RFC 9457
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 
@@ -44,6 +47,8 @@ builder.Services.AddCors(o => o.AddPolicy("Web", p => p
     .AllowAnyMethod()));
 
 var app = builder.Build();
+app.UseExceptionHandler();   // виняток не потрапляє клієнту
+app.UseStatusCodePages();    // порожні відповіді з помилкою отримують тіло ProblemDetails
 app.UseCors("Web");   // до MapOrders(), інакше політика не застосується до маршрутів
 app.MapOrders();
 
@@ -52,8 +57,6 @@ using (var scope = app.Services.CreateScope())
     if (app.Environment.IsDevelopment())   // у Production міграції застосовуються командою ef
         scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
 }
-app.UseExceptionHandler();   // виняток не потрапляє клієнту
-app.UseStatusCodePages();    // порожні 400/404/409 отримують тіло ProblemDetails
 
 // Документація доступна лише під час розробки
 if (app.Environment.IsDevelopment())
@@ -70,15 +73,15 @@ app.Run();
 public sealed class DomainExceptionHandler(IProblemDetailsService problemDetails) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(
-        HttpContext context, Exception exception, CancellationToken ct)
+        HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         if (exception is not DomainException) return false; // решту обробить стандартний 500
 
-        context.Response.StatusCode = StatusCodes.Status409Conflict;
+        httpContext.Response.StatusCode = StatusCodes.Status409Conflict;
 
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext
         {
-            HttpContext = context,
+            HttpContext = httpContext,
             ProblemDetails = new ProblemDetails
             {
                 Status = StatusCodes.Status409Conflict,

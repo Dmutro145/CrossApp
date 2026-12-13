@@ -33,5 +33,5 @@ public sealed class OrderModel
     [MinLength(1, ErrorMessage = "Додайте хоча б один рядок замовлення.")]
     public List<OrderLineModel> Lines { get; set; } = new();
 
-    public decimal Total => Lines.Sum(l => l.Price * l.Quantity);
+    public decimal Total { get; set; }
 }

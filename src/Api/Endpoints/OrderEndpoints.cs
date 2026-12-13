@@ -18,14 +18,18 @@ public static class OrderEndpoints
                 .Select(o => o.ToResponse())
                 .ToList()));
 
-        group.MapGet("/{id}", Results<Ok<OrderResponse>, NotFound> (string id, IOrderStore store) =>
+        group.MapGet("/{id}", Results<Ok<OrderResponse>, ProblemHttpResult> (string id, IOrderStore store) =>
             store.GetById(id) is { } found
                 ? TypedResults.Ok(found.ToResponse())
-                : TypedResults.NotFound());
-                group.MapGet("/{id}/total", Results<Ok<OrderTotalResponse>, NotFound> (string id, IOrderStore store) =>
+                : NotFoundProblem(id))
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapGet("/{id}/total", Results<Ok<OrderTotalResponse>, ProblemHttpResult> (string id, IOrderStore store) =>
             store.GetById(id) is { } found
                 ? TypedResults.Ok(new OrderTotalResponse(found.Id, found.Total))
-                : TypedResults.NotFound());
+                : NotFoundProblem(id))
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         group.MapPost("/", Results<Created<OrderResponse>, ValidationProblem>
             (SaveOrderRequest request, IOrderStore store) =>
         {
@@ -37,24 +41,37 @@ public static class OrderEndpoints
             return TypedResults.Created($"/api/orders/{created.Id}", created.ToResponse());
         });
 
-        group.MapPut("/{id}", Results<Ok<OrderResponse>, NotFound, Conflict, ValidationProblem>
+        group.MapPut("/{id}", Results<Ok<OrderResponse>, ProblemHttpResult, ValidationProblem>
             (string id, SaveOrderRequest request, IOrderStore store) =>
         {
             if (!request.TryValidate(out var errors)) return TypedResults.ValidationProblem(errors);
-            if (store.GetById(id) is not { } existing) return TypedResults.NotFound();
-            if (existing.Status != OrderStatus.Draft) return TypedResults.Conflict();
+            if (store.GetById(id) is not { } existing) return NotFoundProblem(id);
+            if (existing.Status != OrderStatus.Draft)
+                return TypedResults.Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    title: "Order is not editable",
+                    detail: $"Order {id} has status {existing.Status}");
 
             // PUT замінює стан повністю, але id і дата створення зберігаються
             var replacement = Build(existing.Id, request, existing.CreatedAt);
             store.Update(replacement);
             return TypedResults.Ok(replacement.ToResponse());
-        });
+        })
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
-        group.MapDelete("/{id}", Results<NoContent, NotFound> (string id, IOrderStore store) =>
+        group.MapDelete("/{id}", Results<NoContent, ProblemHttpResult> (string id, IOrderStore store) =>
             store.Remove(id)
                 ? TypedResults.NoContent()
-                : TypedResults.NotFound());
+                : NotFoundProblem(id))
+            .ProducesProblem(StatusCodes.Status404NotFound);
     }
+
+    // Єдине місце, де формується відповідь "немає такого замовлення"
+    private static ProblemHttpResult NotFoundProblem(string id) => TypedResults.Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "Item not found",
+        detail: $"Id {id}");
 
     private static Order Build(string id, SaveOrderRequest request, DateTimeOffset? createdAt = null)
     {

@@ -56,7 +56,7 @@ public sealed class FileOrderStore(string path) : IOrderStore
         File.Move(tmp, _path, overwrite: true);
     }
 
-        public IReadOnlyList<Order> List()
+    public IReadOnlyList<Order> List()
     {
         lock (_sync)
         {

@@ -1,6 +1,6 @@
 using Core.Domain;
 //Extra lab 6.1
-using Core.Events; 
+using Core.Events;
 namespace Core.Abstractions;
 
 public interface IOrderStore

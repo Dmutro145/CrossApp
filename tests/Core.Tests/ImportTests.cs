@@ -38,7 +38,7 @@ public class ImportTests
         var service = new OrderService(new InMemoryOrderStore());
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => service.ImportAsync(new JsonOrderImporter(), "any.json", cts.Token));
+            () => service.ImportAsync(new JsonOrderImporter(), "any.json", ct: cts.Token));
     }
 
     [Fact] // ідемпотентність і події, без диска
@@ -113,6 +113,6 @@ public class ImportTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             service.ImportWithTimeoutAsync(new SlowImporter(), "x.json",
-                TimeSpan.FromSeconds(10), userCts.Token));
+                TimeSpan.FromSeconds(10), userToken: userCts.Token));
     }
 }
