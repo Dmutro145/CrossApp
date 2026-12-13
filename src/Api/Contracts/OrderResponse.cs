@@ -9,7 +9,8 @@ public sealed record OrderResponse(
     string Customer,
     DateTimeOffset CreatedAt,
     string Status,
-    IReadOnlyList<OrderLineResponse> Lines);
+    IReadOnlyList<OrderLineResponse> Lines,
+    decimal Total);
 public sealed record OrderTotalResponse(string Id, decimal Total);
 
 public static class OrderMapping
@@ -19,5 +20,6 @@ public static class OrderMapping
         order.CustomerId,
         order.CreatedAt,
         order.Status.ToString(),
-        order.Lines.Select(l => new OrderLineResponse(l.ProductId, l.Name, l.Price, l.Quantity)).ToList());
+        order.Lines.Select(l => new OrderLineResponse(l.ProductId, l.Name, l.Price, l.Quantity)).ToList(),
+        order.Total);
 }
