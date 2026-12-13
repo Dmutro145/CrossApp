@@ -59,7 +59,6 @@ Console.WriteLine(string.IsNullOrWhiteSpace(apiKey)
     : $"ApiKey                : присутній, довжина {apiKey.Length}");
 Console.WriteLine(new string('-', 52));
 Console.WriteLine("Предметна область: Замовлення (клієнт, товар, замовлення, рядок замовлення)");
-Console.WriteLine($"Файл даних            : {dataFile}");
 
 Console.WriteLine();
 
@@ -136,7 +135,6 @@ if (args.Contains("--domain"))
 
     TryDo("DTO: підтверджене без рядків", () => Order.FromDto(emptyConfirmed));
     TryDo("DTO: від'ємна кількість у рядку", () => Order.FromDto(badQuantity));
-    TryDo("DTO: порожній Id", () => Order.FromDto(noId));
 
     //Extra lab5.1
     TryDo("DTO: порожній Id", () => Order.FromDto(noId));
@@ -348,7 +346,6 @@ if (args.Contains("--import"))
     using var cts = new CancellationTokenSource();
     Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
     if (args.Contains("--cancel-now")) cts.Cancel();   // для демонстрації скасування
-    // для демонстрації таймауту: cts.CancelAfter(TimeSpan.FromSeconds(2));
 
     var importer = new JsonOrderImporter();
     //Extra2:lab8 (таймаут: --timeout=мс)
