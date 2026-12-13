@@ -331,6 +331,7 @@ dotnet run --project src/Web --urls http://localhost:5090
 
 ![Список замовлень](docs/lab12-list.png)
 
+## Лабораторна 13
 ## Архітектура
 
 Залежності спрямовані всередину, до доменної моделі (`A -> B` означає «A посилається на B»).
@@ -345,3 +346,39 @@ Core.Tests      -> Core
 ```
 
 Інверсія залежностей: інтерфейс `IOrderStore` оголошено в `Core`, реалізація `EfOrderStore` лежить в `Infrastructure`, а з'єднує їх DI в `src/Api/Program.cs`.
+
+## Запуск у Docker (лаб. 14)
+
+Потрібен Docker Desktop (або Podman) з Compose.
+
+```
+docker compose up --build -d
+docker compose ps
+curl http://localhost:8080/health
+```
+
+Api: `http://localhost:8080/api/orders`. Зупинка: `docker compose down`.
+
+Web запускається на хості (PowerShell), адреса `http://localhost:5090/orders`:
+
+```
+$env:Api__BaseUrl="http://localhost:8080"
+dotnet run --project src/Web
+```
+
+**Зайнятий порт 8080** (код не змінюється):
+
+```
+$env:API_PORT="8081"
+docker compose up -d
+```
+
+У цьому разі для Web вкажіть `Api__BaseUrl=http://localhost:8081`.
+
+**Дані.** SQLite лежить у `./data/app.db` на хості (bind mount `./data:/app/data`), тому зберігається після `docker compose down` і `up`.
+
+**Конфігурація** передається через environment: `ConnectionStrings__AppDb`, `Cors__WebOrigin`, `ASPNETCORE_URLS`.
+
+**Міграції** застосовуються під час старту Api (`Database.Migrate()` у `Program.cs`): для навчального проєкту з одним контейнером це найпростіший спосіб, і EF-інструменти в образі не потрібні.
+
+Scalar доступний лише в режимі Development, тому в контейнері він вимкнений.
