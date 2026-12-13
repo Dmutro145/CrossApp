@@ -52,10 +52,10 @@ app.UseStatusCodePages();    // порожні відповіді з помил�
 app.UseCors("Web");   // до MapOrders(), інакше політика не застосується до маршрутів
 app.MapOrders();
 
+// Міграції застосовуються при старті, зокрема в контейнері
 using (var scope = app.Services.CreateScope())
 {
-    if (app.Environment.IsDevelopment())   // у Production міграції застосовуються командою ef
-        scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
 }
 
 // Документація доступна лише під час розробки
